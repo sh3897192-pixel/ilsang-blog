@@ -126,13 +126,36 @@ def claude_generate(prompt):
     return "".join(b.text for b in resp.content if getattr(b, "type", "") == "text")
 
 
+_GEMINI_LAST = [0.0]
+_GEMINI_DEAD = set()  # 오늘 하루 한도를 다 쓴 모델
+
+
+def _gemini_pace():
+    """무료 한도(분당 요청 수)를 넘지 않게 요청 사이에 잠깐 쉬어요."""
+    import time
+
+    gap = time.time() - _GEMINI_LAST[0]
+    if gap < 7:
+        time.sleep(7 - gap)
+    _GEMINI_LAST[0] = time.time()
+
+
+def _daily_limit(r):
+    """429가 '하루 한도 초과'면 True. 기다려도 소용없으니 바로 다음 모델로 넘어가요."""
+    t = r.text.lower()
+    return r.status_code == 429 and ("perday" in t or "per day" in t or "per_day" in t or "daily" in t)
+
+
 def gemini_generate(prompt):
     """제미나이 무료 API. 설정한 모델이 없으면 다음 모델로 넘어가요."""
     import time
 
     last_err = None
     for model in CONFIG["gemini_models"]:
+        if model in _GEMINI_DEAD:
+            continue
         for attempt in range(4):
+            _gemini_pace()
             try:
                 r = requests.post(
                     f"https://generativelanguage.googleapis.com/v1beta/models/{model}:generateContent",
@@ -157,6 +180,10 @@ def gemini_generate(prompt):
                 print("사용 모델:", model)
                 return "".join(p.get("text", "") for p in parts)
             last_err = f"{model}: {r.status_code} {r.text[:200]}"
+            if _daily_limit(r):
+                print(f"{model} 오늘 무료 한도를 다 써서 다음 모델로 넘어가요")
+                _GEMINI_DEAD.add(model)
+                break
             if r.status_code in (404, 400, 403):
                 break  # 이 모델은 못 씀 -> 다음 모델로
             if r.status_code == 503 and attempt >= 1:
@@ -311,7 +338,10 @@ def gemini_vision(prompt, img_bytes):
     import time
 
     for model in CONFIG["gemini_models"]:
-        for attempt in range(3):
+        if model in _GEMINI_DEAD:
+            continue
+        for attempt in range(2):
+            _gemini_pace()
             try:
                 r = requests.post(
                     f"https://generativelanguage.googleapis.com/v1beta/models/{model}:generateContent",
@@ -334,6 +364,9 @@ def gemini_vision(prompt, img_bytes):
                 except (KeyError, IndexError):
                     time.sleep(5)
                     continue
+            if _daily_limit(r):
+                _GEMINI_DEAD.add(model)
+                break
             if r.status_code in (404, 400, 403):
                 break
             time.sleep(15 * (attempt + 1))
@@ -349,7 +382,8 @@ def photo_fits(img_bytes, context):
 이 사진이 위 글 내용과 직접 관련 있어서, 읽는 사람이 보고 "내용에 맞는 사진이네"라고 느낄지 판단하세요.
 - 글 내용과 상관없는 물건·장소(예: 자동차 글이 아닌데 자동차, 음식 글이 아닌데 음식)가 주인공이면 false
 - 글씨·로고가 크게 들어간 사진, 사람 얼굴이 크게 나온 사진도 false
-- 분위기만 비슷하고 내용과 연결이 약하면 false
+- 글의 주제(예: 세탁 글이면 세탁기·빨래·옷)와 관련된 장면이면 true로 하세요. 꼭 딱 맞는 장면이 아니어도 주제와 연결되면 충분해요.
+- 주제와 전혀 상관없는 엉뚱한 사진만 false
 그리고 사진에 실제로 보이는 것을 15자 안팎 한국어로 설명하세요 (보이지 않는 것은 쓰지 마세요).
 JSON만 출력: {{"fits": true 또는 false, "caption": "사진 설명"}}"""
     out = gemini_vision(prompt, img_bytes)
@@ -373,7 +407,7 @@ def fetch_image(query, used_ids, save_as, alts=(), context=""):
     tries += [(a, 0) for a in alts if a]  # 글쓴이가 준 대체 검색어 (AI가 사진을 직접 확인)
     tries += [(w, 1) for w in sorted(words, key=len, reverse=True) if len(w) > 2]
     tries += [(" ".join(words), 0)]
-    budget = {"checks": 14}  # 사진 한 장당 AI 확인 최대 횟수
+    budget = {"checks": 8, "fallback": None}  # 사진 한 장당 AI 확인 최대 횟수
     seen = set()
 
     def run(tries):
@@ -401,10 +435,19 @@ def fetch_image(query, used_ids, save_as, alts=(), context=""):
 {context}
 JSON 배열만 출력: ["...", "..."]""")
         more = json.loads(re.search(r"\[.*\]", out, re.S).group(0))
-        budget["checks"] = 10
+        budget["checks"] = 5
         hit = run([(q, 0) for q in more if isinstance(q, str)])
     except Exception as e:
         print("새 검색어 받기 실패:", str(e)[:80])
+    if not hit and budget.get("fallback"):
+        # 그래도 못 찾으면 검색어와 태그가 가장 잘 맞았던 사진을 써요 (글을 통째로 버리지 않게)
+        fb = budget["fallback"]
+        img = requests.get(fb.get("largeImageURL") or fb["webformatURL"], timeout=60)
+        img.raise_for_status()
+        save_as.write_bytes(img.content)
+        fb.pop("_caption", None)
+        print(f"AI가 고른 사진이 없어서 태그가 가장 잘 맞는 사진을 썼어요: {fb.get('tags', '')}")
+        hit = fb
     return hit
 
 
@@ -452,6 +495,10 @@ def _fetch_image(query, used_ids, save_as, keywords=(), need=1, context="", budg
                     continue
             elif not ok:
                 print(f"  어울리지 않아서 건너뜀: {hit.get('tags', '')}")
+                fb = budget.get("fallback")
+                if keywords and score(hit) >= 1 and (fb is None or score(hit) > fb.get("_score", 0)):
+                    hit["_score"] = score(hit)
+                    budget["fallback"] = hit
                 continue
             hit["_caption"] = cap
         img = requests.get(hit.get("largeImageURL") or hit["webformatURL"], timeout=60)

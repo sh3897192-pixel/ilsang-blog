@@ -2,7 +2,7 @@
   "blog_name": "일상기록장",
   "blog_id": "7305556839757906420",
   "blog_host": "ldh943655.blogspot.com",
-  "publish": false,
+  "publish": true,
   "ntfy_topic": "ilsang-blog-4f2cbf5aaf",
   "ai": "gemini",
   "gemini_models": [

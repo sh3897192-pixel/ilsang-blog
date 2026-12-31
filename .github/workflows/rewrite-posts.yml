@@ -1,0 +1,40 @@
+name: 이미 올린 글 고치기
+
+on:
+  workflow_dispatch:
+    inputs:
+      limit:
+        description: "이번에 고칠 글 수"
+        required: false
+        default: "30"
+      off_topic:
+        description: "임시저장으로 돌릴 글 제목에 들어간 말 (쉼표로 구분)"
+        required: false
+        default: "휴머노이드 로봇,시험 전날 체크리스트,엘니뇨"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: daily-post
+  cancel-in-progress: false
+
+jobs:
+  rewrite:
+    runs-on: ubuntu-latest
+    timeout-minutes: 180
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: pip install -r requirements.txt
+      - name: 잘되는 블로그 방식으로 글 고치기
+        env:
+          GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+          BLOGGER_CLIENT_ID: ${{ secrets.BLOGGER_CLIENT_ID }}
+          BLOGGER_CLIENT_SECRET: ${{ secrets.BLOGGER_CLIENT_SECRET }}
+          BLOGGER_REFRESH_TOKEN: ${{ secrets.BLOGGER_REFRESH_TOKEN }}
+          LIMIT: ${{ inputs.limit }}
+          OFF_TOPIC: ${{ inputs.off_topic }}
+        run: python -u auto_blog.py rewrite

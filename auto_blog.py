@@ -136,6 +136,7 @@ def claude_generate(prompt):
 
 _GEMINI_LAST = [0.0]
 _GEMINI_DEAD = set()  # 오늘 하루 한도를 다 쓴 모델
+NO_LITE = [False]  # 글 고치기에는 가벼운(lite) 모델을 쓰지 않아요 (글이 짧게 나와요)
 
 
 def _gemini_pace():
@@ -160,7 +161,7 @@ def gemini_generate(prompt):
 
     last_err = None
     for model in CONFIG["gemini_models"]:
-        if model in _GEMINI_DEAD:
+        if model in _GEMINI_DEAD or (NO_LITE[0] and "lite" in model):
             continue
         for attempt in range(4):
             _gemini_pace()
@@ -758,6 +759,7 @@ def rewrite(limit=12, off_topic=()):
     """이미 올린 글을 limit개씩 고쳐요. 고친 글에는 표시를 남겨서 다음에 이어서 해요."""
     import time
 
+    NO_LITE[0] = True
     service = blogger()
     posts, token = [], None
     while True:
@@ -783,11 +785,15 @@ def rewrite(limit=12, off_topic=()):
             done += 1
             print(f"고침 ({done}): {p['title']} -> {title}")
         except Exception as e:
+            if "제미나이를 쓸 수 없어요" in str(e):
+                print("오늘 제미나이 무료 한도를 다 써서 내일 이어서 고쳐요")
+                break
             print("건너뜀:", p["title"], "-", str(e)[:120])
         time.sleep(20)  # 제미나이 무료 한도에 걸리지 않게 쉬어 가요
     left = len(todo) - done
     print(f"이번에 {done}개 고침, 남은 글 {left}개")
-    notify_phone(f"이번에 {done}개를 고쳤어요. 남은 글 {left}개", f"https://{CONFIG['blog_host']}/", "수정")
+    if done:
+        notify_phone(f"이번에 {done}개를 고쳤어요. 남은 글 {left}개", f"https://{CONFIG['blog_host']}/", "수정")
 
 
 if __name__ == "__main__":

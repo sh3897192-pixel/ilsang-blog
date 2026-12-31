@@ -85,14 +85,21 @@ def build_prompt(trends, used_topics, today, topic=None, news=None):
 
 [글 쓰기]
 {fact_part}
-- 독자에게 실제로 도움이 되는 1500자 이상, 존댓말(~해요체), 소제목은 <h2>로 3~5개.
+- [잘되는 블로그 방식] 구글 1페이지 블로그 글 35개를 분석해 정한 규칙이에요. 꼭 지키세요.
+- 분량: 공백을 뺀 글자 수 2,500~3,000자. 존댓말(~해요체).
+- 소제목: <h2>로 6~8개. 한 소제목 아래 내용은 짧은 문단 2~3개나 목록으로 잘게 나누세요.
+- 표: 내용을 정리한 표(<table>)를 1개 이상 꼭 넣으세요. 예: 방법별 비교표, 상황별·시간대별 할 일, 체크리스트. <table><thead><tr><th>…</th></tr></thead><tbody><tr><td>…</td></tr></tbody></table> 형태로.
+- 제목: 숫자를 넣으세요. 예: "○○ 5가지", "3단계로 끝내는 ○○", "○○ 기준 20℃".
+- 기관 출처: 질병관리청, 한국소비자원, 한국에너지공단, 식품의약품안전처, 국토교통부, 환경부, 행정안전부처럼 정부·공공기관 이름을 밝혀 쓰면 신뢰가 높아져요. 단, 그 기관이 실제로 널리 알려 온 권장 기준이나 위 뉴스 목록에 나온 내용처럼 확실한 것만 쓰세요. 확실하지 않은 숫자·통계·발표·기관 이름은 절대 지어내지 마세요. 확실하지 않으면 기관 이름 없이 일반적인 요령으로 쓰세요.
+- 자주 묻는 질문: 마지막 소제목은 <h2>자주 묻는 질문</h2>으로 하고, <h3>Q. 질문</h3><p>A. 답</p> 형태로 3개.
 - [검색 최적화] 사람들이 실제로 검색할 핵심 키워드 1개를 정해서 제목 앞부분, 첫 문단, 소제목 1~2개에 자연스럽게 넣으세요. 같은 키워드를 억지로 반복하지는 마세요.
 - [검색 최적화] 첫 문단은 2~3문장으로 이 글에서 무엇을 알 수 있는지 요약하세요 (검색 결과 미리보기에 그대로 쓰여요).
 - [검색 최적화] 제목은 40자 이내로, 낚시성 표현 없이 내용을 정확히 나타내세요.
-- 본문은 HTML로만 쓰세요(<p>, <h2>, <ul>, <li>, <b>, <a>). 마크다운 금지.
-- 사진 자리 3곳에 정확히 <!--IMG1-->, <!--IMG2-->, <!--IMG3--> 를 넣으세요. IMG1은 첫 문단 바로 아래, IMG2와 IMG3은 서로 다른 소제목 바로 아래.
+- 본문은 HTML로만 쓰세요(<p>, <h2>, <h3>, <ul>, <ol>, <li>, <b>, <a>, <table>, <thead>, <tbody>, <tr>, <th>, <td>). 마크다운 금지.
+- 사진 자리 4곳에 정확히 <!--IMG1-->, <!--IMG2-->, <!--IMG3-->, <!--IMG4--> 를 넣으세요. IMG1은 첫 문단 바로 아래, IMG2~IMG4는 서로 다른 소제목 바로 아래.
 - 글 끝에 참고한 공식 자료 링크 1~2개를 <p>참고 자료: <a href="...">...</a></p> 형태로 넣으세요.
 - 그 다음에 블로그 주인의 1인칭 문단(2~3문장)을 넣으세요. 이 주제를 정리하며 느낀 점과 앞으로 해 보려는 일을 편한 말투로. "해 보니"처럼 이미 해 본 것처럼 쓰지 말고, 실제로 겪은 구체적인 일은 지어내지 마세요.
+- 그 다음에 독자에게 묻는 한 줄을 넣으세요. 예: <p>여러분 집은 어떤 방법을 쓰고 계신가요? 댓글로 알려 주세요.</p>
 - 맨 끝에 <p><i>※ 이 글은 {today} 기준 공개 자료를 바탕으로 정리했으며, 이후 달라질 수 있어요.</i></p>
 
 [출력 형식]
@@ -101,12 +108,13 @@ def build_prompt(trends, used_topics, today, topic=None, news=None):
 <json>
 {{
   "topic": "짧은 주제명(한국어)",
-  "title": "검색에 잘 걸리는 자연스러운 제목",
+  "title": "검색에 잘 걸리는 자연스러운 제목 (숫자 포함)",
   "labels": ["생활정보", "키워드1", "키워드2", "키워드3"],
   "images": [
     {{"query": "사진에 실제로 보일 흔한 물건 이름을 영어 1~2단어로 (예: radiator, tangerine)", "alts": ["비슷한 장면의 다른 영어 검색어 1~2단어", "더 흔한 대체 검색어"], "caption": "그 query 그대로를 묘사한 짧은 한국어 설명"}},
-    {{"query": "...", "caption": "..."}},
-    {{"query": "...", "caption": "..."}}
+    {{"query": "...", "alts": ["...", "..."], "caption": "..."}},
+    {{"query": "...", "alts": ["...", "..."], "caption": "..."}},
+    {{"query": "...", "alts": ["...", "..."], "caption": "..."}}
   ]
 }}
 </json>
@@ -303,10 +311,12 @@ def review_post(html):
 2. 숫자·금액·날짜·비율 중 출처가 분명하지 않은 것은 빼세요.
 3. 글 맨 끝의 1인칭 문단에서만, 글쓴이가 이미 해 봤다는 표현("해 보니", "해봤더니" 등)을 "해 보려고 해요"처럼 계획으로 바꾸세요. 독자에게 안내하는 다른 문장들은 "~하세요", "~해 주세요" 같은 안내 말투를 그대로 두세요.
 4. 어색한 문장, 맞춤법, 중복 내용을 다듬으세요.
+5. 출처가 확실하지 않은 기관 이름(질병관리청, 한국소비자원 등)과 그 숫자는 빼거나 일반적인 표현으로 바꾸세요.
+6. 표(<table>)가 없으면 내용에 맞는 표를 1개 넣으세요. "자주 묻는 질문"(Q&A 3개)이 없으면 마지막 소제목으로 넣으세요.
 
 반드시 지킬 것:
-- <!--IMG1-->, <!--IMG2-->, <!--IMG3--> 표시와 모든 <a href> 링크, <h2> 소제목 구조는 그대로 두세요.
-- 분량은 원래와 비슷하게 유지하세요 (1500자 이상).
+- <!--IMG1--> 같은 사진 자리 표시와 <!--KEEP1--> 같은 보존 표시, 모든 <a href> 링크, <h2> 소제목 구조, 표는 그대로 두세요.
+- 분량은 원래와 비슷하게 유지하세요 (공백 뺀 2,500자 이상).
 - 설명 없이 고친 HTML만 <article></article> 태그로 감싸서 출력하세요.
 
 <article>
@@ -319,8 +329,9 @@ def review_post(html):
         fixed = m.group(1).strip() if m else ""
         ok = (
             len(fixed) >= max(1500, int(len(html) * 0.7))
-            and all(f"<!--IMG{i}-->" in fixed for i in (1, 2, 3))
-            and fixed.count("<h2>") >= 2
+            and all(m in fixed for m in re.findall(r"<!--(?:IMG|KEEP)\d+-->|<!--RELATED-->", html))
+            and fixed.count("<h2") >= 2
+            and ("<table" in fixed or "<table" not in html)
         )
         if ok:
             print("검토 완료: 글을 다듬었어요")
@@ -553,6 +564,19 @@ def figure_html(url, caption, page_url):
     )
 
 
+TABLE_STYLE = 'style="width:100%; border-collapse:collapse; margin:16px 0; font-size:95%;"'
+CELL_STYLE = 'style="border:1px solid #ddd; padding:8px; text-align:left; vertical-align:top;"'
+HEAD_STYLE = 'style="border:1px solid #ddd; padding:8px; text-align:left; background:#f5f5f5;"'
+
+
+def style_html(html):
+    """표가 블로그 테마와 상관없이 칸이 보이게 테두리를 넣어요."""
+    html = re.sub(r"<table(?![^>]*style=)[^>]*>", f"<table {TABLE_STYLE}>", html)
+    html = re.sub(r"<th(?![a-z])(?![^>]*style=)[^>]*>", f"<th {HEAD_STYLE}>", html)
+    html = re.sub(r"<td(?![^>]*style=)[^>]*>", f"<td {CELL_STYLE}>", html)
+    return html
+
+
 def prepare():
     stamp = dt.datetime.now(KST).strftime("%Y%m%d-%H%M")
     try:
@@ -574,7 +598,7 @@ def _prepare(stamp):
     html = post["html"]
     new_ids = []
     found = []
-    for i, im in enumerate(post["images"][:3], start=1):
+    for i, im in enumerate(post["images"][:4], start=1):
         name = f"{stamp}-{i}.jpg"
         ctx = f"글 제목: {post['title']}\n" + photo_context(html, i, im["caption"])
         hit = fetch_image(im["query"], set(history["pixabay_ids"]) | set(new_ids), IMG_DIR / name, im.get("alts") or (), ctx)
@@ -594,7 +618,8 @@ def _prepare(stamp):
         url = f"https://raw.githubusercontent.com/{repo}/{branch}/images/{name}"
         html = html.replace(f"<!--IMG{i}-->", figure_html(url, cap or old_cap, hit["pageURL"]))
 
-    post["html"] = html
+    html = re.sub(r"<!--IMG\d-->", "", html)  # 글쓴이가 사진 수를 적게 줬을 때 남는 자리 정리
+    post["html"] = style_html(html)
     post["pixabay_ids"] = new_ids
     (OUT_DIR / "post.json").write_text(json.dumps(post, ensure_ascii=False, indent=2), encoding="utf-8")
     print("주제:", post["topic"])
@@ -664,12 +689,116 @@ def notify_phone(title, url, status):
         time.sleep(10 * (i + 1))
 
 
+# ---------- 이미 올린 글 고치기 ----------
+REWRITE_MARK = "<!--v2-->"
+
+
+def rewrite_one(post):
+    """이미 올린 글을 잘되는 블로그 방식으로 다시 써요. 사진·링크·관련 글은 그대로 둬요."""
+    html = post["content"]
+    keep = {}
+
+    def hold(m):
+        key = f"<!--KEEP{len(keep) + 1}-->"
+        keep[key] = m.group(0)
+        return key
+
+    # 사진 묶음(사진 + 설명 줄)을 보존 표시로 바꿔요
+    html = re.sub(
+        r'<div class="separator"[^>]*>.*?</div>\s*(<p style="text-align: center;[^>]*>.*?</p>)?',
+        hold, html, flags=re.S)
+    html = re.sub(r"<img[^>]*>", hold, html)
+    related = re.search(r"<h3>함께 보면 좋은 글</h3>\s*<ul>.*?</ul>", html, re.S)
+    if related:
+        keep["<!--RELATED-->"] = related.group(0)
+        html = html.replace(related.group(0), "<!--RELATED-->")
+    today = dt.datetime.now(KST).strftime("%Y년 %m월 %d일")
+    marks = re.findall(r"<!--(?:KEEP\d+|RELATED)-->", html)
+    prompt = f"""아래는 한국어 생활 정보 블로그에 이미 올린 글이에요. 내용(주제와 핵심 정보)은 살리고, 아래 규칙대로 다시 써 주세요.
+
+[잘되는 블로그 방식] 구글 1페이지 블로그 글 35개를 분석해 정한 규칙이에요.
+- 분량: 공백을 뺀 글자 수 2,500~3,000자. 존댓말(~해요체).
+- 첫 문단은 2~3문장으로 이 글에서 무엇을 알 수 있는지 요약.
+- 소제목 <h2> 6~8개. 한 소제목 아래 내용은 짧은 문단 2~3개나 목록으로.
+- 내용을 정리한 표(<table><thead>…</thead><tbody>…</tbody></table>)를 1개 이상 꼭 넣기.
+- 정부·공공기관 이름(질병관리청, 한국소비자원, 한국에너지공단, 식품의약품안전처 등)은 그 기관이 실제로 널리 알려 온 기준처럼 확실한 것만 밝혀 쓰기. 확실하지 않은 숫자·통계·기관 이름은 절대 지어내지 말기.
+- 마지막 소제목은 <h2>자주 묻는 질문</h2>, <h3>Q. …</h3><p>A. …</p> 3개.
+- 원래 글 끝의 블로그 주인 1인칭 문단은 살리고, 그 다음에 독자에게 묻는 한 줄(예: "여러분 집은 어떠세요? 댓글로 알려 주세요.")을 넣기.
+- 맨 끝에 <p><i>※ 이 글은 {today} 기준 공개 자료를 바탕으로 정리했으며, 이후 달라질 수 있어요.</i></p> (원래 있던 비슷한 문장은 이걸로 바꾸기)
+- 제목도 숫자를 넣어 40자 이내로 다시 지어 주세요 (낚시성 표현 금지).
+
+반드시 지킬 것:
+- 이 표시들은 글자 하나 바꾸지 말고 모두 넣으세요: {" ".join(marks) if marks else "(없음)"}. 원래 있던 자리 근처(서로 다른 소제목 아래)에 두세요. <!--RELATED-->는 맨 끝 안내문 바로 앞에.
+- 원래 글의 <a href> 링크(참고 자료 등)는 그대로 두세요.
+- HTML만 쓰세요(<p>, <h2>, <h3>, <ul>, <ol>, <li>, <b>, <a>, <table>, <thead>, <tbody>, <tr>, <th>, <td>). 마크다운 금지.
+
+출력: <title>새 제목</title> 다음에 본문 HTML 전체를 <article></article>로 감싸서.
+
+원래 제목: {post["title"]}
+<article>
+{html}
+</article>"""
+    out = gemini_generate(prompt)
+    m = re.search(r"<article>(.*)</article>", out, re.S)
+    t = re.search(r"<title>(.*?)</title>", out, re.S)
+    new = m.group(1).strip() if m else ""
+    title = (t.group(1).strip() if t else post["title"])[:60]
+    text_len = len(re.sub(r"\s", "", re.sub(r"<[^>]+>", "", new)))
+    if not new or any(k not in new for k in marks) or "<table" not in new or text_len < 1800:
+        raise ValueError(f"다시 쓴 글이 규칙에 안 맞아요 (글자 {text_len}, 표 {'<table' in new})")
+    new = review_post(new)
+    if any(k not in new for k in marks):
+        raise ValueError("검토 뒤 보존 표시가 빠졌어요")
+    for k, v in keep.items():
+        new = new.replace(k, v)
+    return title, style_html(new) + REWRITE_MARK
+
+
+def rewrite(limit=12, off_topic=()):
+    """이미 올린 글을 limit개씩 고쳐요. 고친 글에는 표시를 남겨서 다음에 이어서 해요."""
+    import time
+
+    service = blogger()
+    posts, token = [], None
+    while True:
+        r = service.posts().list(blogId=CONFIG["blog_id"], status="LIVE", maxResults=50,
+                                 pageToken=token, fetchBodies=True).execute()
+        posts += r.get("items", [])
+        token = r.get("nextPageToken")
+        if not token:
+            break
+    print("공개된 글", len(posts), "개")
+    for p in posts:  # 주제가 다른 글은 임시저장으로 돌려요
+        if any(w in p["title"] for w in off_topic):
+            service.posts().revert(blogId=CONFIG["blog_id"], postId=p["id"]).execute()
+            print("임시저장으로 돌림:", p["title"])
+    todo = [p for p in posts if REWRITE_MARK not in p["content"] and not any(w in p["title"] for w in off_topic)]
+    print("고칠 글", len(todo), "개 중 이번에", min(limit, len(todo)), "개")
+    done = 0
+    for p in todo[:limit]:
+        try:
+            title, html = rewrite_one(p)
+            service.posts().patch(blogId=CONFIG["blog_id"], postId=p["id"],
+                                  body={"title": title, "content": html}).execute()
+            done += 1
+            print(f"고침 ({done}): {p['title']} -> {title}")
+        except Exception as e:
+            print("건너뜀:", p["title"], "-", str(e)[:120])
+        time.sleep(20)  # 제미나이 무료 한도에 걸리지 않게 쉬어 가요
+    left = len(todo) - done
+    print(f"이번에 {done}개 고침, 남은 글 {left}개")
+    notify_phone(f"이번에 {done}개를 고쳤어요. 남은 글 {left}개", f"https://{CONFIG['blog_host']}/", "수정")
+
+
 if __name__ == "__main__":
     step = sys.argv[1] if len(sys.argv) > 1 else ""
     if step == "prepare":
         prepare()
     elif step == "publish":
         publish()
+    elif step == "rewrite":
+        rewrite(int(os.environ.get("LIMIT", "12")),
+                [w for w in os.environ.get("OFF_TOPIC", "").split(",") if w.strip()])
     else:
         print("사용법: python auto_blog.py prepare | publish")
         sys.exit(1)

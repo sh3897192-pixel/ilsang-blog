@@ -1,6 +1,8 @@
 name: 이미 올린 글 고치기
 
 on:
+  schedule:
+    - cron: "10 9 * * *"   # 한국 시간 매일 저녁 6시 10분 (제미나이 무료 한도가 새로 채워진 뒤), 남은 글을 이어서 고쳐요
   workflow_dispatch:
     inputs:
       limit:
@@ -35,6 +37,6 @@ jobs:
           BLOGGER_CLIENT_ID: ${{ secrets.BLOGGER_CLIENT_ID }}
           BLOGGER_CLIENT_SECRET: ${{ secrets.BLOGGER_CLIENT_SECRET }}
           BLOGGER_REFRESH_TOKEN: ${{ secrets.BLOGGER_REFRESH_TOKEN }}
-          LIMIT: ${{ inputs.limit }}
-          OFF_TOPIC: ${{ inputs.off_topic }}
+          LIMIT: ${{ inputs.limit || '8' }}
+          OFF_TOPIC: ${{ inputs.off_topic || '' }}
         run: python -u auto_blog.py rewrite
